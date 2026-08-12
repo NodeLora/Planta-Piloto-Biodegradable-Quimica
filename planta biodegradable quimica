@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Planta Piloto de Bioetanol — Panel de Control</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#12181a;
+    --panel:#1c2426;
+    --panel-hi:#232d2f;
+    --line:#374040;
+    --amber:#e8a33d;
+    --amber-dim:#7a5b28;
+    --green:#5bab6f;
+    --green-dim:#2e4a35;
+    --red:#d6584a;
+    --red-dim:#5a2e28;
+    --text:#e7e3d8;
+    --text-dim:#8a938f;
+    --mono: 'IBM Plex Mono', monospace;
+    --disp: 'Oswald', sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at top left, #1a2224 0%, var(--void) 55%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    color:var(--text);
+    font-family:var(--mono);
+    padding:20px;
+    min-height:100vh;
+  }
+  .wrap{max-width:1180px; margin:0 auto;}
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, var(--panel-hi), var(--panel));
+    padding:16px 22px;
+    border-radius:4px;
+    margin-bottom:16px;
+    position:relative;
+    overflow:hidden;
+  }
+  header::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0; width:4px;
+    background:var(--amber);
+  }
+  .title-block h1{
+    font-family:var(--disp); font-weight:600; letter-spacing:1.5px;
+    font-size:22px; text-transform:uppercase; color:var(--text);
+  }
+  .title-block .sub{
+    font-size:11px; color:var(--text-dim); letter-spacing:2px; margin-top:4px; text-transform:uppercase;
+  }
+  .header-right{display:flex; align-items:center; gap:22px;}
+  .clock{font-size:13px; color:var(--text-dim); letter-spacing:1px;}
+  .run-toggle{
+    display:flex; align-items:center; gap:10px;
+    border:1px solid var(--line); padding:8px 14px; border-radius:3px; cursor:pointer;
+    background:var(--panel); user-select:none;
+    transition:border-color .2s;
+  }
+  .run-toggle:hover{border-color:var(--amber);}
+  .led{width:10px; height:10px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green);}
+  .led.stopped{background:var(--red); box-shadow:0 0 8px var(--red); animation:none;}
+  .led{animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.45;}}
+  .run-label{font-family:var(--disp); font-size:12px; letter-spacing:1.5px; text-transform:uppercase;}
+
+  /* ---------- SECTION TITLES ---------- */
+  .sec-title{
+    font-family:var(--disp); text-transform:uppercase; letter-spacing:2px;
+    font-size:12px; color:var(--text-dim); margin-bottom:10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .sec-title::after{content:""; flex:1; height:1px; background:var(--line);}
+
+  /* ---------- PROCESS FLOW ---------- */
+  .flow-panel{
+    border:1px solid var(--line); background:var(--panel);
+    border-radius:4px; padding:20px; margin-bottom:16px;
+  }
+  .flow-row{display:flex; align-items:center; gap:0;}
+  .node{
+    flex:1; border:1px solid var(--line); background:var(--panel-hi);
+    border-radius:3px; padding:14px 10px; text-align:center; position:relative;
+    min-width:0;
+  }
+  .node .n-label{font-family:var(--disp); font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); margin-bottom:6px;}
+  .node .n-value{font-size:16px; font-weight:600; color:var(--amber);}
+  .node .n-unit{font-size:10px; color:var(--text-dim);}
+  .node.active{border-color:var(--amber);}
+  .pipe{
+    flex:0 0 46px; height:3px; background:var(--line); position:relative; overflow:hidden; margin:0 -1px;
+    align-self:center;
+  }
+  .pipe .dot{
+    position:absolute; top:-2.5px; width:8px; height:8px; border-radius:50%;
+    background:var(--amber); box-shadow:0 0 6px var(--amber);
+    animation:travel 1.6s linear infinite;
+  }
+  .pipe .dot:nth-child(2){animation-delay:.55s;}
+  .pipe .dot:nth-child(3){animation-delay:1.1s;}
+  @keyframes travel{from{left:-10px;}to{left:100%;}}
+
+  /* ---------- MAIN GRID ---------- */
+  .grid{display:grid; grid-template-columns:1.05fr 1fr; gap:16px;}
+  @media (max-width:860px){.grid{grid-template-columns:1fr;}}
+
+  .panel{border:1px solid var(--line); background:var(--panel); border-radius:4px; padding:20px;}
+
+  /* ---------- SLIDERS ---------- */
+  .ctrl{margin-bottom:20px;}
+  .ctrl:last-child{margin-bottom:0;}
+  .ctrl-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .ctrl-name{font-family:var(--disp); font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--text);}
+  .ctrl-val{font-size:14px; color:var(--amber); font-weight:600;}
+  .ctrl-val .u{color:var(--text-dim); font-weight:400; font-size:11px;}
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; background:var(--line); border-radius:2px; outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background:var(--amber); cursor:pointer; border:2px solid var(--void);
+    box-shadow:0 0 0 1px var(--amber);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px; height:14px; border-radius:50%; background:var(--amber); cursor:pointer; border:2px solid var(--void);
+  }
+  .range-labels{display:flex; justify-content:space-between; font-size:10px; color:var(--text-dim); margin-top:4px;}
+  .optimal-tag{font-size:10px; color:var(--green); margin-top:4px; letter-spacing:.5px;}
+
+  /* ---------- GAUGES ---------- */
+  .gauge-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  .gauge-box{text-align:center;}
+  .gauge-box .g-label{font-family:var(--disp); font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); margin-top:6px;}
+  .gauge-box .g-value{font-size:20px; font-weight:600; margin-top:2px;}
+  .gauge-box .g-unit{font-size:10px; color:var(--text-dim);}
+
+  /* ---------- METRICS STRIP ---------- */
+  .metrics{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px;}
+  @media (max-width:700px){.metrics{grid-template-columns:1fr 1fr;}}
+  .metric{
+    border:1px solid var(--line); background:var(--panel); border-radius:4px; padding:14px 16px; position:relative;
+  }
+  .metric::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--amber-dim);}
+  .metric.good::before{background:var(--green);}
+  .metric.bad::before{background:var(--red);}
+  .metric .m-label{font-family:var(--disp); font-size:10.5px; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim);}
+  .metric .m-value{font-size:22px; font-weight:600; margin-top:6px;}
+  .metric .m-unit{font-size:11px; color:var(--text-dim); margin-left:4px;}
+
+  /* ---------- LOG ---------- */
+  .log-panel{margin-top:16px;}
+  .log-line{font-size:12px; padding:6px 0; border-bottom:1px dashed var(--line); display:flex; gap:10px;}
+  .log-line:last-child{border-bottom:none;}
+  .log-line .tag{font-family:var(--disp); font-size:9.5px; padding:2px 6px; border-radius:2px; letter-spacing:1px; text-transform:uppercase; white-space:nowrap; height:fit-content;}
+  .tag.ok{background:var(--green-dim); color:var(--green);}
+  .tag.warn{background:var(--amber-dim); color:var(--amber);}
+  .tag.alarm{background:var(--red-dim); color:var(--red);}
+
+  footer{text-align:center; font-size:10.5px; color:var(--text-dim); margin-top:20px; letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="title-block">
+      <h1>Planta Piloto de Bioetanol</h1>
+      <div class="sub">Unidad 01 — Sistema de Control de Fermentación y Destilación</div>
+    </div>
+    <div class="header-right">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="run-toggle" id="runToggle">
+        <div class="led" id="led"></div>
+        <span class="run-label" id="runLabel">En operación</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="sec-title">Diagrama de proceso</div>
+  <div class="flow-panel">
+    <div class="flow-row">
+      <div class="node" id="nodeMateria">
+        <div class="n-label">Materia prima</div>
+        <div class="n-value" id="v-brix">22.0</div>
+        <div class="n-unit">°Brix</div>
+      </div>
+      <div class="pipe"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="node active" id="nodeFerm">
+        <div class="n-label">Fermentador</div>
+        <div class="n-value" id="v-temp">32.0</div>
+        <div class="n-unit">°C</div>
+      </div>
+      <div class="pipe"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="node" id="nodeDest">
+        <div class="n-label">Destilación</div>
+        <div class="n-value" id="v-conc">—</div>
+        <div class="n-unit">% v/v</div>
+      </div>
+      <div class="pipe"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="node" id="nodeProd">
+        <div class="n-label">Producto</div>
+        <div class="n-value" id="v-prod">—</div>
+        <div class="n-unit">L/día</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <div class="panel">
+      <div class="sec-title">Variables de proceso</div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-name">Temperatura de fermentación</span>
+          <span class="ctrl-val"><span id="tempOut">32.0</span> <span class="u">°C</span></span>
+        </div>
+        <input type="range" id="temp" min="20" max="42" step="0.5" value="32">
+        <div class="range-labels"><span>20°C</span><span>42°C</span></div>
+        <div class="optimal-tag">Óptimo levadura: 30 – 35 °C</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-name">pH del mosto</span>
+          <span class="ctrl-val"><span id="phOut">4.5</span></span>
+        </div>
+        <input type="range" id="ph" min="3" max="6.5" step="0.1" value="4.5">
+        <div class="range-labels"><span>3.0</span><span>6.5</span></div>
+        <div class="optimal-tag">Óptimo: 4.0 – 4.8</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-name">Concentración inicial (°Brix)</span>
+          <span class="ctrl-val"><span id="brixOut">22.0</span> <span class="u">°Bx</span></span>
+        </div>
+        <input type="range" id="brix" min="10" max="30" step="0.5" value="22">
+        <div class="range-labels"><span>10</span><span>30</span></div>
+        <div class="optimal-tag">Óptimo: 18 – 24 °Bx</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-name">Tiempo de fermentación</span>
+          <span class="ctrl-val"><span id="timeOut">48</span> <span class="u">h</span></span>
+        </div>
+        <input type="range" id="time" min="12" max="96" step="1" value="48">
+        <div class="range-labels"><span>12 h</span><span>96 h</span></div>
+        <div class="optimal-tag">Rendimiento se estabiliza ≈ 48 – 60 h</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-name">Volumen de carga</span>
+          <span class="ctrl-val"><span id="volOut">500</span> <span class="u">L</span></span>
+        </div>
+        <input type="range" id="vol" min="100" max="2000" step="50" value="500">
+        <div class="range-labels"><span>100 L</span><span>2000 L</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">Eficiencia del proceso</div>
+      <div class="gauge-grid">
+        <div class="gauge-box">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#2a3436" stroke-width="10"/>
+            <circle id="arcTemp" cx="60" cy="60" r="50" fill="none" stroke="#5bab6f" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+            <text x="60" y="66" text-anchor="middle" font-family="IBM Plex Mono" font-size="18" fill="#e7e3d8" id="gaugeTempText">0%</text>
+          </svg>
+          <div class="g-label">Factor temperatura</div>
+        </div>
+        <div class="gauge-box">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#2a3436" stroke-width="10"/>
+            <circle id="arcPh" cx="60" cy="60" r="50" fill="none" stroke="#5bab6f" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+            <text x="60" y="66" text-anchor="middle" font-family="IBM Plex Mono" font-size="18" fill="#e7e3d8" id="gaugePhText">0%</text>
+          </svg>
+          <div class="g-label">Factor pH</div>
+        </div>
+        <div class="gauge-box">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#2a3436" stroke-width="10"/>
+            <circle id="arcBrix" cx="60" cy="60" r="50" fill="none" stroke="#5bab6f" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+            <text x="60" y="66" text-anchor="middle" font-family="IBM Plex Mono" font-size="18" fill="#e7e3d8" id="gaugeBrixText">0%</text>
+          </svg>
+          <div class="g-label">Factor sustrato</div>
+        </div>
+        <div class="gauge-box">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#2a3436" stroke-width="10"/>
+            <circle id="arcTotal" cx="60" cy="60" r="50" fill="none" stroke="#e8a33d" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+            <text x="60" y="66" text-anchor="middle" font-family="IBM Plex Mono" font-size="18" fill="#e7e3d8" id="gaugeTotalText">0%</text>
+          </svg>
+          <div class="g-label">Eficiencia global</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="sec-title" style="margin-top:16px;">Producción y rendimiento</div>
+  <div class="metrics">
+    <div class="metric" id="m-conc">
+      <div class="m-label">Concentración de etanol</div>
+      <div class="m-value"><span id="m-conc-val">0.0</span><span class="m-unit">% v/v</span></div>
+    </div>
+    <div class="metric" id="m-yield">
+      <div class="m-label">Rendimiento real</div>
+      <div class="m-value"><span id="m-yield-val">0.0</span><span class="m-unit">g EtOH/g azúcar</span></div>
+    </div>
+    <div class="metric" id="m-etoh">
+      <div class="m-label">Etanol producido / lote</div>
+      <div class="m-value"><span id="m-etoh-val">0.0</span><span class="m-unit">L</span></div>
+    </div>
+    <div class="metric" id="m-day">
+      <div class="m-label">Producción diaria estimada</div>
+      <div class="m-value"><span id="m-day-val">0.0</span><span class="m-unit">L/día</span></div>
+    </div>
+  </div>
+
+  <div class="panel log-panel">
+    <div class="sec-title">Registro de estado</div>
+    <div id="logList"></div>
+  </div>
+
+  <footer>PANEL DE SIMULACIÓN DIDÁCTICA — Valores calculados con modelo simplificado de fermentación alcohólica (Gay-Lussac + factores de eficiencia)</footer>
+</div>
+
+<script>
+const temp = document.getElementById('temp');
+const ph = document.getElementById('ph');
+const brix = document.getElementById('brix');
+const time = document.getElementById('time');
+const vol = document.getElementById('vol');
+
+const els = {
+  tempOut: document.getElementById('tempOut'),
+  phOut: document.getElementById('phOut'),
+  brixOut: document.getElementById('brixOut'),
+  timeOut: document.getElementById('timeOut'),
+  volOut: document.getElementById('volOut'),
+};
+
+function gaussFactor(x, opt, width){
+  // factor 0-1, campana centrada en opt
+  const d = (x - opt) / width;
+  return Math.max(0, Math.exp(-(d*d)));
+}
+
+function setArc(id, textId, pct, colorGood){
+  const circ = 2 * Math.PI * 50;
+  const offset = circ * (1 - pct/100);
+  const arc = document.getElementById(id);
+  arc.style.strokeDashoffset = offset;
+  arc.setAttribute('stroke', colorGood);
+  document.getElementById(textId).textContent = Math.round(pct) + '%';
+}
+
+function addLog(msg, level){
+  const list = document.getElementById('logList');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const tag = document.createElement('span');
+  tag.className = 'tag ' + level;
+  tag.textContent = level === 'ok' ? 'Nominal' : level === 'warn' ? 'Atención' : 'Alarma';
+  const text = document.createElement('span');
+  text.textContent = msg;
+  line.appendChild(tag);
+  line.appendChild(text);
+  list.prepend(line);
+  while(list.children.length > 6){ list.removeChild(list.lastChild); }
+}
+
+let lastLogKey = '';
+
+function compute(){
+  const T = parseFloat(temp.value);
+  const P = parseFloat(ph.value);
+  const B = parseFloat(brix.value);
+  const H = parseFloat(time.value);
+  const V = parseFloat(vol.value);
+
+  els.tempOut.textContent = T.toFixed(1);
+  els.phOut.textContent = P.toFixed(1);
+  els.brixOut.textContent = B.toFixed(1);
+  els.timeOut.textContent = H.toFixed(0);
+  els.volOut.textContent = V.toFixed(0);
+
+  document.getElementById('v-brix').textContent = B.toFixed(1);
+  document.getElementById('v-temp').textContent = T.toFixed(1);
+
+  // Factores de eficiencia (0-1)
+  const fTemp = gaussFactor(T, 32.5, 6.5);
+  const fPh = gaussFactor(P, 4.4, 1.1);
+  const fBrix = gaussFactor(B, 21, 7.5);
+
+  // Factor tiempo: curva de saturación (no penaliza mucho, satura ~48-60h)
+  const fTime = Math.min(1, 1 - Math.exp(-H/22));
+
+  const globalEff = fTemp * fPh * fBrix * fTime;
+  const globalPct = Math.min(100, globalEff * 100 * 1.15); // reescala para visual
+
+  setArc('arcTemp','gaugeTempText', fTemp*100, fTemp>0.6?'#5bab6f':fTemp>0.3?'#e8a33d':'#d6584a');
+  setArc('arcPh','gaugePhText', fPh*100, fPh>0.6?'#5bab6f':fPh>0.3?'#e8a33d':'#d6584a');
+  setArc('arcBrix','gaugeBrixText', fBrix*100, fBrix>0.6?'#5bab6f':fBrix>0.3?'#e8a33d':'#d6584a');
+  setArc('arcTotal','gaugeTotalText', globalPct, globalPct>60?'#e8a33d':globalPct>30?'#e8a33d':'#d6584a');
+
+  // Modelo de rendimiento (Gay-Lussac: 0.511 g etanol / g azúcar, máx teórico)
+  const sugarConcGL = B * 10;         // g azúcar / L mosto (aprox. °Brix ~ %p/p)
+  const theoreticalEtOH_gL = sugarConcGL * 0.511;
+  const actualEtOH_gL = theoreticalEtOH_gL * Math.min(0.97, globalEff); // eficiencia real limitada
+  const etOH_pctv = actualEtOH_gL / 7.89; // %v/v (densidad EtOH 0.789 g/mL)
+
+  const etOH_L_batch = V * (etOH_pctv/100);
+  const cycleDays = H/24;
+  const etOH_L_day = cycleDays > 0 ? etOH_L_batch / cycleDays : 0;
+
+  document.getElementById('v-conc').textContent = etOH_pctv.toFixed(1);
+  document.getElementById('v-prod').textContent = etOH_L_day.toFixed(1);
+
+  document.getElementById('m-conc-val').textContent = etOH_pctv.toFixed(1);
+  document.getElementById('m-yield-val').textContent = (actualEtOH_gL/sugarConcGL || 0).toFixed(3);
+  document.getElementById('m-etoh-val').textContent = etOH_L_batch.toFixed(1);
+  document.getElementById('m-day-val').textContent = etOH_L_day.toFixed(1);
+
+  [['m-conc',etOH_pctv,8,4],['m-yield',actualEtOH_gL/sugarConcGL*100||0,40,20],
+   ['m-etoh',etOH_L_batch,V*0.06,V*0.02],['m-day',etOH_L_day,15,5]].forEach(([id,val,goodT,badT])=>{
+    const el = document.getElementById(id);
+    el.classList.remove('good','bad');
+    if(val >= goodT) el.classList.add('good');
+    else if(val < badT) el.classList.add('bad');
+  });
+
+  // Log de estado (solo cuando cambia significativamente)
+  let level = 'ok', msg = 'Parámetros dentro de rango óptimo.';
+  if(fTemp < 0.35){ level='alarm'; msg = `Temperatura (${T.toFixed(1)}°C) fuera de rango óptimo — riesgo de estrés térmico en levadura.`; }
+  else if(fPh < 0.35){ level='alarm'; msg = `pH (${P.toFixed(1)}) fuera de rango — posible contaminación o inhibición enzimática.`; }
+  else if(fBrix < 0.35){ level='alarm'; msg = `°Brix (${B.toFixed(1)}) fuera de rango — sustrato insuficiente o estrés osmótico.`; }
+  else if(globalEff < 0.55){ level='warn'; msg = 'Eficiencia global por debajo del óptimo. Revisar variables de proceso.'; }
+
+  const key = level + Math.round(globalPct/5);
+  if(key !== lastLogKey){
+    addLog(msg, level);
+    lastLogKey = key;
+  }
+}
+
+[temp, ph, brix, time, vol].forEach(inp => inp.addEventListener('input', compute));
+
+// Reloj
+function tick(){
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('es-CO', {hour12:false});
+}
+setInterval(tick, 1000);
+tick();
+
+// Toggle run/stop
+let running = true;
+document.getElementById('runToggle').addEventListener('click', ()=>{
+  running = !running;
+  document.getElementById('led').classList.toggle('stopped', !running);
+  document.getElementById('runLabel').textContent = running ? 'En operación' : 'Detenido';
+  addLog(running ? 'Planta reiniciada — proceso en marcha.' : 'Planta detenida manualmente.', running ? 'ok' : 'warn');
+});
+
+compute();
+addLog('Sistema inicializado. Monitoreo activo.', 'ok');
+</script>
+</body>
+</html>
